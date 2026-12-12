@@ -1,0 +1,40 @@
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: dotnet build LRCEditor.csproj -c Release -o build
+
+      - name: Keep only the single exe, and check its size (must stay under 10 MB)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/LRCEditor.exe dist/LRCEditor.exe
+          $mb = (Get-Item dist/LRCEditor.exe).Length / 1MB
+          Write-Host ("LRCEditor.exe size: {0:N2} MB" -f $mb)
+          if ($mb -gt 10) { throw "LRCEditor.exe is larger than 10 MB" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LRCEditor
+          path: dist/LRCEditor.exe
+          if-no-files-found: error
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/LRCEditor.exe
