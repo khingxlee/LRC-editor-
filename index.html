@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LRC Editor</title>
+<style>
+ :root{--bg:#f6f6f4;--panel:#fff;--fg:#1c1c1a;--mut:#6b6b66;--bd:#e2e2dc;--ac:#4f46e5;--acfg:#fff;--sel:#e7e9ff;--cur:#eef0ff;--flash:#fde68a;--err:#b91c1c;--ok:#15803d}
+ [data-theme=dark]{--bg:#18181b;--panel:#232327;--fg:#ececec;--mut:#a1a1aa;--bd:#38383f;--ac:#818cf8;--acfg:#111;--sel:#2c3150;--cur:#262a45;--flash:#6b5a12;--err:#f87171;--ok:#4ade80}
+ [data-theme=darker]{--bg:#000;--panel:#0b0b0c;--fg:#e6e6e6;--mut:#8b8b93;--bd:#222226;--ac:#818cf8;--acfg:#111;--sel:#1a1d33;--cur:#14172a;--flash:#5a4a0c;--err:#f87171;--ok:#4ade80}
+ *{box-sizing:border-box}
+ [hidden]{display:none!important}
+ html,body{height:100%;margin:0}
+ body{background:var(--bg);color:var(--fg);font:15px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
+ input,textarea,select{user-select:text}
+ button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:6px 12px;cursor:pointer}
+ button:hover:not(:disabled){border-color:var(--ac)}
+ button:disabled{opacity:.4;cursor:default}
+ button.pri{background:var(--ac);color:var(--acfg);border-color:var(--ac)}
+ button.danger{color:var(--err)}
+ input[type=text],input[type=number],textarea,select{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;width:100%}
+ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offset:-1px}
+ small,.mut{color:var(--mut);font-size:13px}
+ .view{height:100%;display:flex;flex-direction:column}
+
+ /* home */
+ #v-home{align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+ #v-home h1{margin:0;font-size:32px} #v-home p{margin:0 0 14px;color:var(--mut)}
+ #v-home .big{width:320px;padding:12px;font-size:16px}
+ .keys{margin-top:18px;max-width:440px;text-align:left}
+ .keys b{display:inline-block;min-width:74px}
+
+ /* top bar */
+ .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--bd)}
+ .bar h2{margin:0;font-size:17px;flex:1}
+ .bar.sel{background:var(--sel)}
+ .bar .sp{flex:1}
+
+ /* create */
+ #v-create .body{flex:1;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:0}
+ #lyr-text{flex:1;resize:none;font-size:16px;line-height:1.6;text-align:center}
+
+ /* player */
+ .player{background:var(--panel);border-bottom:1px solid var(--bd);padding:10px 14px;display:flex;flex-direction:column;gap:6px}
+ .song{border:0;background:none;text-align:left;padding:2px 0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .pctl{display:flex;gap:8px;align-items:center}
+ .pctl .big{width:52px;font-size:18px}
+ .seekrow{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+ .seekrow input{flex:1;accent-color:var(--ac)}
+
+ /* lyric list */
+ #list{flex:1;overflow-y:auto;padding:6px 8px 12px}
+ .row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid transparent;border-radius:10px;margin:2px 0;cursor:default}
+ .row:hover{background:var(--panel)}
+ .row.sel{background:var(--sel)}
+ .row.cur{background:var(--cur);border-color:var(--ac)}
+ .row.flash{background:var(--flash)}
+ .row.next{border-left:4px solid var(--ac)}
+ .row .chk{width:18px;height:18px;accent-color:var(--ac);flex:none}
+ .row .play{padding:4px 9px;flex:none}
+ .lyric{flex:1;min-width:0;overflow-wrap:anywhere}
+ .blank{color:var(--mut);font-style:italic}
+ .tc{display:flex;align-items:center;gap:4px;flex:none}
+ .tc .adj{padding:2px 9px;font-size:16px;line-height:1.2}
+ .time{font-variant-numeric:tabular-nums;font-family:Consolas,monospace;min-width:76px;text-align:center}
+ .time.none{color:var(--mut)}
+ .stamp{flex:none;min-width:84px}
+ .hint{padding:6px 14px;border-top:1px solid var(--bd);background:var(--panel);color:var(--mut);font-size:12.5px}
+
+ /* dialogs + toast */
+ .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+ .dlg{background:var(--panel);border:1px solid var(--bd);border-radius:14px;padding:18px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+ .dlg.wide{width:min(640px,100%)}
+ .dlg h3{margin:0;font-size:18px}
+ .dbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+ .field{display:flex;flex-direction:column;gap:3px}
+ .field label,.opt{font-size:13px;color:var(--mut)}
+ .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .opt{display:flex;align-items:center;gap:8px;color:var(--fg);font-size:14px}
+ .opt input{accent-color:var(--ac)}
+ .chips{display:flex;gap:6px;flex-wrap:wrap}
+ .chips button{padding:3px 9px;font-size:13px}
+ .tri{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+ #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99;max-width:90%;text-align:center}
+ #toast.on{opacity:.96}
+ #prev{height:150px;font:12.5px/1.5 Consolas,monospace;resize:none}
+</style>
+</head>
+<body>
+
+<!-- ============================ HOME ============================ -->
+<section id="v-home" class="view">
+ <h1>LRC Editor</h1>
+ <p>Create and edit .lrc lyric files for your songs</p>
+ <button class="pri big" id="h-new">New LRC file</button>
+ <button class="big" id="h-open">Open an .lrc file…</button>
+ <button class="big" id="h-restore" hidden>Restore last session</button>
+ <button class="big" id="h-settings">Settings</button>
+ <div class="keys small mut">
+  <b>How it works</b> Paste lyrics, load the song, press play, then press <b style="min-width:0">Enter</b> at the start of each line to stamp it.<br>
+  <b>Shortcuts</b> Space play/pause · Enter stamp next line · ← → seek 5s · Ctrl+S finish · Ctrl+A select all
+ </div>
+</section>
+
+<!-- ============================ CREATE ============================ -->
+<section id="v-create" class="view" hidden>
+ <div class="bar">
+  <button id="c-back">← Back</button>
+  <h2>Paste the lyrics below</h2>
+  <button class="pri" id="c-go">Continue →</button>
+ </div>
+ <div class="body">
+  <textarea id="lyr-text" spellcheck="false" placeholder="Paste or type the lyrics here, one line per row.&#10;Blank lines are kept (handy for instrumental breaks)."></textarea>
+ </div>
+</section>
+
+<!-- ============================ EDITOR ============================ -->
+<section id="v-editor" class="view" hidden>
+ <div class="bar" id="bar-main">
+  <button id="e-back">← Back</button>
+  <h2>Editor</h2>
+  <button id="e-add">+ Add lyric</button>
+  <button class="pri" id="e-done">Done</button>
+ </div>
+ <div class="bar sel" id="bar-sel" hidden>
+  <b id="s-count">0</b> <span class="mut">selected</span>
+  <span class="sp"></span>
+  <button id="s-edit">Edit</button>
+  <button id="s-manual">Set time…</button>
+  <button id="s-insb">Insert ↑</button><button id="s-insa">Insert ↓</button>
+  <button id="s-copy">Copy</button>
+  <button id="s-pasb">Paste ↑</button><button id="s-pasa">Paste ↓</button>
+  <button id="s-batch">Batch edit</button>
+  <button id="s-all">Select all</button>
+  <button class="danger" id="s-del">Delete</button>
+  <button id="s-x">✕</button>
+ </div>
+ <div class="player">
+  <button class="song" id="song-title" title="Click to choose a song">♪ Click here to select a song</button>
+  <div class="pctl">
+   <button id="b-rw" title="Back 5 seconds (←)">−5s</button>
+   <button class="pri big" id="b-play" title="Play / pause (Space)">▶</button>
+   <button id="b-ff" title="Forward 5 seconds (→)">+5s</button>
+   <button id="b-opts">Speed</button>
+   <span class="sp" style="flex:1"></span>
+   <button id="b-next" title="Stamp the next line without a time (Enter)">⏱ Stamp next</button>
+  </div>
+  <div class="seekrow"><span id="t-cur">00:00</span><input type="range" id="seek" min="0" max="0" value="0"><span id="t-end">00:00</span></div>
+ </div>
+ <div id="list"></div>
+ <div class="hint">Space play/pause · Enter stamp next line · ← → seek 5s · double-click a line to edit it · click a line (or Shift-click) to select · Ctrl+S finish</div>
+</section>
+
+<div id="modal-root"></div>
+<div id="toast"></div>
+<audio id="audio" preload="auto"></audio>
+<input type="file" id="pick-audio" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav,.aac,.opus" hidden>
+<input type="file" id="pick-lrc" accept=".lrc,.txt,text/plain" hidden>
+
+<script>
+(() => {
+"use strict";
+
+/* =====================================================================
+   Core: timestamps, LRC parsing and writing (pure functions)
+   ===================================================================== */
+const MAX = 5999999;                       // 99:59.999
+const pad = (n, l = 2) => String(n).padStart(l, "0");
+const clamp = t => Math.max(0, Math.min(MAX, Math.round(t)));
+function fmt(ms, three) {
+  const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000), r = ms % 1000;
+  return pad(m) + ":" + pad(s) + "." + (three ? pad(r, 3) : pad(Math.floor(r / 10)));
+}
+const mmss = ms => pad(Math.floor(ms / 60000)) + ":" + pad(Math.floor(ms % 60000 / 1000));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function parseLRC(text) {
+  const meta = { ti: "", ar: "", al: "", au: "", by: "" };
+  const out = [];
+  let offset = 0;
+  const tsRe = /^\[(\d{1,3})[:.](\d{2})[:.](\d{2,3})\]/;
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    let line = raw, tokens = 0, m;
+    const stamps = [];
+    while ((m = tsRe.exec(line))) {          // a line may carry several timestamps
+      line = line.slice(m[0].length);
+      tokens++;
+      const sec = +m[2];
+      if (sec >= 60) continue;                // invalid time: ignore this stamp
+      let ms = +m[3];
+      if (m[3].length === 2) ms *= 10;
+      stamps.push(clamp(+m[1] * 60000 + sec * 1000 + ms));
+    }
+    if (!tokens) {
+      const t = /^\[(ti|ar|al|au|by|offset):(.*)\]\s*$/i.exec(line.trim());
+      if (t) {
+        const k = t[1].toLowerCase(), v = t[2].trim();
+        if (k === "offset") { if (!offset) { const n = parseInt(v, 10); if (!isNaN(n)) offset = n; } }
+        else if (!meta[k]) meta[k] = v;
+      }
+      continue;
+    }
+    const lyric = line.trim();
+    for (const ts of stamps) out.push({ lyric, ts, sel: false });
+  }
+  if (!out.length) return null;
+  if (offset) out.forEach(o => o.ts = clamp(o.ts + offset));
+  out.sort((a, b) => a.ts - b.ts);
+  return { items: out, meta };
+}
+
+function toLRC(items, meta, opt) {
+  const L = [];
+  const add = (k, v) => { v = (v || "").trim(); if (v) L.push("[" + k + ": " + v + "]"); };
+  add("ar", meta.ar); add("al", meta.al); add("ti", meta.ti); add("au", meta.au); add("by", meta.by);
+  L.push("", "[re: LRC Editor for PC]", "[ve: Version 1.0]", "");
+  for (const it of items) {
+    if (it.ts == null) continue;
+    let ly = it.lyric;
+    if (!ly) ly = " "; else if (opt.space) ly = " " + ly;   // some players skip empty lines
+    L.push("[" + fmt(it.ts, opt.three) + "]" + ly);
+  }
+  return L.join("\n") + "\n";
+}
+
+function createItems(text) {
+  const lines = text.trim().split("\n").map(s => s.replace(/\r$/, ""));
+  const items = [];
+  if (lines[0].trim() !== "") items.push({ lyric: "", ts: 0, sel: false });
+  lines.forEach(l => items.push({ lyric: l.trim(), ts: null, sel: false }));
+  if (lines[lines.length - 1].trim() !== "") items.push({ lyric: "", ts: null, sel: false });
+  return items;
+}
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+let items = [], meta = { ti: "", ar: "", al: "", au: "", by: "" };
+let lrcName = "", songName = "", dirty = false, clipboard = null, lastSel = -1;
+let theme = store.get("lrc_theme", "light");
+let step = store.get("lrc_step", 100);          // +/- amount for timestamp buttons (ms)
+let react = store.get("lrc_react", 0);          // reaction-time compensation when stamping (ms)
+let optThree = store.get("lrc_three", false);
+let optSpace = store.get("lrc_space", false);
+document.documentElement.dataset.theme = theme;
+
+const audio = $("#audio"), list = $("#list"), seek = $("#seek");
+let loaded = false, seeking = false, curIdx = -1;
+const flashing = new Set();
+
+const view = () => ["home", "create", "editor"].find(v => !$("#v-" + v).hidden);
+function show(v) {
+  ["home", "create", "editor"].forEach(n => $("#v-" + n).hidden = n !== v);
+  if (v === "home") refreshHome();
+}
+
+/* ---------- toast + modal ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 2600);
+}
+function modal({ title, body, buttons, wide }) {
+  const wrap = document.createElement("div");
+  wrap.className = "overlay";
+  wrap.innerHTML = '<div class="dlg' + (wide ? " wide" : "") + '"><h3></h3><div class="dbody"></div><div class="dbtns"></div></div>';
+  wrap.querySelector("h3").textContent = title;
+  const b = wrap.querySelector(".dbody");
+  if (typeof body === "string") b.innerHTML = body; else if (body) b.appendChild(body);
+  const bt = wrap.querySelector(".dbtns");
+  const api = { el: wrap, close() { wrap.remove(); } };
+  let primary = null, cancel = null;
+  (buttons || []).forEach(def => {
+    const btn = document.createElement("button");
+    btn.textContent = def.label;
+    if (def.primary) { btn.className = "pri"; primary = btn; }
+    if (def.cancel) cancel = btn;
+    btn.onclick = () => { if (!def.onClick || def.onClick(api) !== false) api.close(); };
+    bt.appendChild(btn);
+  });
+  wrap.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.tagName === "INPUT" && primary) { e.preventDefault(); primary.click(); }
+    else if (e.key === "Escape") { e.stopPropagation(); (cancel || { click: () => api.close() }).click(); }
+  });
+  $("#modal-root").appendChild(wrap);
+  const first = wrap.querySelector("input:not([type=checkbox]),textarea,select");
+  if (first) { first.focus(); if (first.select && first.tagName === "INPUT") first.select(); }
+  return api;
+}
+const modalOpen = () => !!document.querySelector(".overlay");
+function confirmBox(title, text, yes, no, onYes) {
+  modal({ title, body: "<div>" + esc(text) + "</div>", buttons: [
+    { label: no, cancel: true }, { label: yes, primary: true, onClick: onYes }] });
+}
+
+/* ---------- autosave (so a crash or accidental close loses nothing) ---------- */
+let saveTimer;
+function writeSession() {
+  store.set("lrc_session", {
+    items: items.map(i => ({ lyric: i.lyric, ts: i.ts })), meta, lrcName, songName, at: Date.now()
+  });
+}
+function markDirty() {
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeSession, 400);
+}
+function flushSession() { clearTimeout(saveTimer); if (dirty) writeSession(); }
+function refreshHome() { $("#h-restore").hidden = !store.get("lrc_session", null); }
+
+/* =====================================================================
+   Lyric list
+   ===================================================================== */
+const rows = () => list.children;
+function nextIdx() { return items.findIndex(i => i.ts == null); }
+
+function buildRow(i) {
+  const it = items[i];
+  const d = document.createElement("div");
+  d.className = "row" + (it.sel ? " sel" : "") + (i === curIdx ? " cur" : "");
+  d.dataset.i = i;
+  const has = it.ts != null;
+  d.innerHTML =
+    '<input type="checkbox" class="chk" data-act="chk"' + (it.sel ? " checked" : "") + '>' +
+    '<button class="play" data-act="play" title="Play from this line"' + (has ? "" : " disabled") + '>▶</button>' +
+    '<div class="lyric">' + (it.lyric ? esc(it.lyric) : '<span class="blank">(blank line)</span>') + '</div>' +
+    '<div class="tc">' +
+      '<button class="adj" data-act="dec"' + (has ? "" : " disabled") + ' title="Earlier">−</button>' +
+      '<span class="time' + (has ? "" : " none") + '">' + (has ? fmt(it.ts) : "--:--.--") + '</span>' +
+      '<button class="adj" data-act="inc"' + (has ? "" : " disabled") + ' title="Later">+</button>' +
+    '</div>' +
+    '<button class="stamp" data-act="stamp" title="Set this line\'s time to the current playback position">' + (has ? "Re-stamp" : "⏱ Stamp") + '</button>';
+  return d;
+}
+function markNext() {
+  const n = nextIdx();
+  for (let k = 0; k < rows().length; k++) rows()[k].classList.toggle("next", k === n);
+}
+function renderList() {
+  list.innerHTML = "";
+  curIdx = -1;
+  const frag = document.createDocumentFragment();
+  items.forEach((_, i) => frag.appendChild(buildRow(i)));
+  list.appendChild(frag);
+  markNext(); updateSelBar();
+}
+function updateRow(i) {
+  if (!rows()[i]) return;
+  list.replaceChild(buildRow(i), rows()[i]);
+  markNext();
+}
+
+/* ---------- selection ---------- */
+const selected = () => items.map((it, i) => it.sel ? i : -1).filter(i => i >= 0);
+function updateSelBar() {
+  const n = selected().length;
+  $("#bar-sel").hidden = n === 0; $("#bar-main").hidden = n !== 0;
+  $("#s-count").textContent = n;
+  const one = n === 1;
+  ["#s-edit", "#s-manual", "#s-insb", "#s-insa"].forEach(s => $(s).hidden = !one);
+  ["#s-pasb", "#s-pasa"].forEach(s => $(s).hidden = !(one && clipboard));
+}
+function toggleSel(i, range) {
+  if (range && lastSel >= 0) {
+    const [a, b] = [Math.min(lastSel, i), Math.max(lastSel, i)], v = !items[i].sel;
+    for (let k = a; k <= b; k++) { items[k].sel = v; updateRow(k); }
+  } else { items[i].sel = !items[i].sel; updateRow(i); }
+  lastSel = i; updateSelBar();
+}
+function clearSel() { items.forEach((it, i) => { if (it.sel) { it.sel = false; updateRow(i); } }); updateSelBar(); }
+function selectAll() { items.forEach((it, i) => { if (!it.sel) { it.sel = true; updateRow(i); } }); updateSelBar(); }
+
+/* ---------- stamping and time adjustment ---------- */
+function nowMs() { return clamp(audio.currentTime * 1000 - react); }
+function stamp(i) {
+  if (!loaded) { toast("Select a song first, then play it and stamp the lines."); return false; }
+  items[i].ts = nowMs();
+  markDirty(); updateRow(i);
+  if (rows()[i + 1]) rows()[i + 1].scrollIntoView({ block: "nearest", behavior: "smooth" });
+  return true;
+}
+function stampNext() {
+  const n = nextIdx();
+  if (n < 0) { toast("Every line already has a time."); return; }
+  stamp(n);
+}
+function nudge(i, delta) {
+  const it = items[i]; if (it.ts == null) return false;
+  const nt = clamp(it.ts + delta);
+  const moved = nt !== it.ts;
+  it.ts = nt; markDirty(); updateRow(i);
+  return moved && nt > 0 && nt < MAX;
+}
+function playAt(ms) {
+  if (!loaded) return;
+  audio.currentTime = ms / 1000;
+  audio.play().catch(() => {});
+}
+function playLine(i) {
+  if (!loaded) { toast("Select a song first."); return; }
+  if (items[i].ts == null) { toast("No time set for this line yet."); return; }
+  playAt(items[i].ts);
+}
+
+let hold = null;
+list.addEventListener("pointerdown", e => {
+  const b = e.target.closest(".adj");
+  if (!b || b.disabled) return;
+  const i = +b.closest(".row").dataset.i, dir = b.dataset.act === "inc" ? 1 : -1;
+  const h = { i, dir, repeating: false, t: null, iv: null };
+  h.t = setTimeout(() => {                      // long press: fast coarse adjustment
+    h.repeating = true;
+    h.iv = setInterval(() => { if (!nudge(h.i, h.dir * step * 2)) clearInterval(h.iv); }, 50);
+  }, 400);
+  hold = h; e.preventDefault();
+});
+function endHold() {
+  if (!hold) return;
+  const h = hold; hold = null;
+  clearTimeout(h.t); clearInterval(h.iv);
+  if (!h.repeating) nudge(h.i, h.dir * step);
+  if (items[h.i] && items[h.i].ts != null) playAt(items[h.i].ts);
+}
+window.addEventListener("pointerup", endHold);
+window.addEventListener("pointercancel", endHold);
+
+list.addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const i = +row.dataset.i, act = (e.target.closest("[data-act]") || {}).dataset;
+  const a = act && act.act;
+  if (a === "play") playLine(i);
+  else if (a === "stamp") stamp(i);
+  else if (a === "chk") toggleSel(i, e.shiftKey);
+  else if (a === "inc" || a === "dec") { /* handled on pointer up */ }
+  else if (!e.target.closest("button")) toggleSel(i, e.shiftKey);
+});
+list.addEventListener("dblclick", e => {
+  const row = e.target.closest(".row");
+  if (row && e.target.closest(".lyric")) editLyric(+row.dataset.i);
+});
+
+/* ---------- dialogs: edit / insert / manual time / batch / delete ---------- */
+function editLyric(i) {
+  const inp = document.createElement("input"); inp.type = "text"; inp.value = items[i].lyric;
+  modal({ title: "Edit lyric", body: inp, buttons: [
+    { label: "Cancel", cancel: true },
+    { label: "Modify", primary: true, onClick: () => { items[i].lyric = inp.value.trim(); markDirty(); updateRow(i); } }] });
+}
+function insertLyrics(where) {   // where: -1 before, +1 after, 0 at end
+  const ta = document.createElement("textarea"); ta.rows = 8; ta.placeholder = "One lyric per line";
+  const sel = selected();
+  modal({ title: where ? "Insert lyrics " + (where < 0 ? "before" : "after") + " the selected line" : "Add lyrics", body: ta, buttons: [
+    { label: "Cancel", cancel: true },
+    { label: "Insert", primary: true, onClick: () => {
+      const lines = ta.value.trim() === "" ? [] : ta.value.trim().split("\n").map(s => s.trim());
+      if (!lines.length) return false;
+      const at = where === 0 ? items.length : (where < 0 ? sel[0] : sel[0] + 1);
+      items.splice(at, 0, ...lines.map(l => ({ lyric: l, ts: null, sel: false })));
+      markDirty(); clearSel(); renderList();
+      if (rows()[at]) rows()[at].scrollIntoView({ block: "nearest" });
+    } }] });
+}
+function manualSet(i) {
+  const t = items[i].ts, w = document.createElement("div");
+  w.innerHTML = '<div class="tri"><div class="field"><label>Minutes</label><input type="number" id="m-min" min="0" max="99"></div>' +
+    '<div class="field"><label>Seconds</label><input type="number" id="m-sec" min="0" max="59"></div>' +
+    '<div class="field"><label>Hundredths</label><input type="number" id="m-cs" min="0" max="99"></div></div><small id="m-err" style="color:var(--err)"></small>';
+  const g = s => w.querySelector(s);
+  if (t != null) { g("#m-min").value = Math.floor(t / 60000); g("#m-sec").value = Math.floor(t % 60000 / 1000); g("#m-cs").value = Math.floor(t % 1000 / 10); }
+  modal({ title: "Enter the timestamp", body: w, buttons: [
+    { label: "Cancel", cancel: true },
+    { label: "Set", primary: true, onClick: () => {
+      const mi = g("#m-min").value.trim(), se = g("#m-sec").value.trim(), cs = g("#m-cs").value.trim() || "0";
+      if (![mi, se, cs].every(v => /^\d+$/.test(v))) { g("#m-err").textContent = "Invalid time"; return false; }
+      if (+se >= 60) { g("#m-err").textContent = "Seconds must be less than 60"; return false; }
+      items[i].ts = clamp(+mi * 60000 + +se * 1000 + +cs * 10);
+      markDirty(); updateRow(i);
+    } }] });
+}
+function batchEdit() {
+  const w = document.createElement("div");
+  w.innerHTML = '<div class="mut">Shift the timestamps of the selected lines by this many milliseconds (negative = earlier).</div>' +
+    '<div class="field"><label>Offset (ms)</label><input type="number" id="b-off" value="0" step="10"></div>' +
+    '<div class="chips"><button data-d="-1000">−1000</button><button data-d="-100">−100</button><button data-d="-10">−10</button>' +
+    '<button data-d="10">+10</button><button data-d="100">+100</button><button data-d="1000">+1000</button></div>';
+  const inp = w.querySelector("#b-off");
+  w.querySelector(".chips").onclick = e => { const d = e.target.dataset.d; if (d) inp.value = (+inp.value || 0) + +d; };
+  modal({ title: "Batch edit", body: w, buttons: [
+    { label: "Cancel", cancel: true },
+    { label: "Apply", primary: true, onClick: () => {
+      const off = parseInt(inp.value, 10) || 0;
+      selected().forEach(i => { const it = items[i]; it.ts = clamp((it.ts == null ? 0 : it.ts) + off); updateRow(i); });
+      markDirty();
+    } }] });
+}
+function deleteSel() {
+  const w = document.createElement("div");
+  w.innerHTML = '<label class="opt"><input type="radio" name="d" value="t" checked> Delete timestamps only</label>' +
+                '<label class="opt"><input type="radio" name="d" value="b"> Delete both timestamps and lyrics</label>';
+  modal({ title: "Choose what to delete", body: w, buttons: [
+    { label: "Cancel", cancel: true },
+    { label: "Delete", primary: true, onClick: () => {
+      const mode = w.querySelector("input:checked").value, idx = selected();
+      if (mode === "t") idx.forEach(i => { items[i].ts = null; items[i].sel = false; });
+      else items = items.filter(it => !it.sel);
+      markDirty(); renderList();
+    } }] });
+}
+function copySel() {
+  clipboard = selected().map(i => ({ lyric: items[i].lyric, ts: items[i].ts }));
+  toast("Copied " + clipboard.length + " lyric" + (clipboard.length === 1 ? "" : "s"));
+  clearSel();
+}
+function pasteSel(where) {
+  const at = selected()[0] + (where > 0 ? 1 : 0);
+  items.splice(at, 0, ...clipboard.map(c => ({ lyric: c.lyric, ts: c.ts, sel: false })));
+  markDirty(); clearSel(); renderList();
+}
+
+$("#s-edit").onclick = () => editLyric(selected()[0]);
+$("#s-manual").onclick = () => manualSet(selected()[0]);
+$("#s-insb").onclick = () => insertLyrics(-1);
+$("#s-insa").onclick = () => insertLyrics(1);
+$("#s-copy").onclick = copySel;
+$("#s-pasb").onclick = () => pasteSel(-1);
+$("#s-pasa").onclick = () => pasteSel(1);
+$("#s-batch").onclick = batchEdit;
+$("#s-all").onclick = selectAll;
+$("#s-del").onclick = deleteSel;
+$("#s-x").onclick = clearSel;
+$("#e-add").onclick = () => { const sel = selected(); insertLyrics(0); };
+
+/* =====================================================================
+   Player
+   ===================================================================== */
+function setPlayIcon() { $("#b-play").textContent = audio.paused ? "▶" : "⏸"; }
+function loadSong(file) {
+  if (audio.dataset.url) URL.revokeObjectURL(audio.dataset.url);
+  const url = URL.createObjectURL(file);
+  audio.dataset.url = url; audio.src = url; loaded = false;
+  songName = file.name;
+  $("#song-title").textContent = "♪ Loading…";
+  audio.load();
+}
+audio.addEventListener("loadedmetadata", () => {
+  if (!isFinite(audio.duration)) { toast("Couldn't read the song's length."); return; }
+  loaded = true;
+  seek.max = Math.floor(audio.duration * 1000); seek.value = 0;
+  $("#t-end").textContent = mmss(audio.duration * 1000);
+  $("#t-cur").textContent = "00:00";
+  $("#song-title").textContent = "♪ " + songName;
+  audio.playbackRate = 1; setPlayIcon();
+  if (!meta.ti) meta.ti = songName.replace(/\.[^.]+$/, "");
+});
+audio.addEventListener("error", () => {
+  loaded = false; $("#song-title").textContent = "♪ Click here to select a song";
+  toast("Couldn't play that file. Try MP3, WAV, FLAC, M4A or OGG.");
+});
+["play", "pause", "ended"].forEach(ev => audio.addEventListener(ev, setPlayIcon));
+function togglePlay() {
+  if (!loaded) { $("#pick-audio").click(); return; }
+  if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+}
+function seekBy(s) { if (!loaded) return; audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + s)); }
+$("#b-play").onclick = togglePlay;
+$("#b-rw").onclick = () => seekBy(-5);
+$("#b-ff").onclick = () => seekBy(5);
+$("#b-next").onclick = stampNext;
+$("#song-title").onclick = () => $("#pick-audio").click();
+$("#pick-audio").onchange = e => { const f = e.target.files[0]; if (f) loadSong(f); e.target.value = ""; };
+seek.addEventListener("input", () => { seeking = true; $("#t-cur").textContent = mmss(+seek.value); });
+seek.addEventListener("change", () => { if (loaded) audio.currentTime = seek.value / 1000; seeking = false; });
+
+$("#b-opts").onclick = () => {
+  if (!loaded) { toast("Select a song first."); return; }
+  const w = document.createElement("div");
+  w.innerHTML = '<div class="field"><label id="sp-l"></label><input type="range" id="sp" min="50" max="200" step="5"></div>' +
+    '<label class="opt"><input type="checkbox" id="kp"> Keep the pitch when changing speed</label>' +
+    '<small>Slower playback makes it easier to stamp fast lyrics accurately.</small>';
+  const sp = w.querySelector("#sp"), lab = w.querySelector("#sp-l"), kp = w.querySelector("#kp");
+  sp.value = Math.round(audio.playbackRate * 100); kp.checked = audio.preservesPitch !== false;
+  const apply = () => { lab.textContent = "Speed: " + sp.value + "%"; audio.playbackRate = sp.value / 100; audio.preservesPitch = kp.checked; audio.webkitPreservesPitch = kp.checked; };
+  sp.oninput = apply; kp.onchange = apply; apply();
+  modal({ title: "Playback options", body: w, buttons: [
+    { label: "Reset", onClick: () => { audio.playbackRate = 1; audio.preservesPitch = true; return true; } },
+    { label: "Close", primary: true }] });
+};
+
+/* highlight the current line and flash lines as playback reaches them */
+function tick() {
+  if (view() === "editor" && loaded) {
+    const now = audio.currentTime * 1000;
+    if (!seeking) { seek.value = Math.floor(now); $("#t-cur").textContent = mmss(now); }
+    let best = -1, bt = -1;
+    for (let i = 0; i < items.length; i++) { const t = items[i].ts; if (t != null && t <= now && t >= bt) { bt = t; best = i; } }
+    if (best !== curIdx) {
+      if (rows()[curIdx]) rows()[curIdx].classList.remove("cur");
+      if (rows()[best]) rows()[best].classList.add("cur");
+      curIdx = best;
+    }
+    if (!audio.paused) {
+      for (let i = 0; i < items.length; i++) {
+        const t = items[i].ts; if (t == null) continue;
+        const d = now - t;
+        if (d >= 0 && d <= 100 && !flashing.has(i) && rows()[i]) {
+          flashing.add(i); rows()[i].classList.add("flash");
+          setTimeout(() => { flashing.delete(i); if (rows()[i]) rows()[i].classList.remove("flash"); }, 450);
+        }
+      }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* =====================================================================
+   Finish / save
+   ===================================================================== */
+const hostWV = window.chrome && window.chrome.webview;
+const pendingSaves = new Map();
+let saveId = 1;
+if (hostWV) hostWV.addEventListener("message", e => {
+  const [kind, id, rest] = String(e.data).split("\t");
+  const p = pendingSaves.get(id); if (!p) return;
+  pendingSaves.delete(id);
+  if (kind === "ERROR") p.reject(new Error(rest || "unknown error")); else p.resolve(rest || null);
+});
+function hostSave(name, text) {
+  return new Promise((resolve, reject) => {
+    const id = String(saveId++);
+    pendingSaves.set(id, { resolve, reject });
+    hostWV.postMessage("SAVE\t" + id + "\t" + name.replace(/[\t\r\n]/g, " ") + "\n" + text);
+  });
+}
+async function saveFile(name, text) {
+  if (hostWV) return hostSave(name, text);       // native Save As dialog
+  const a = document.createElement("a");        // fallback when opened in a normal browser
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  a.download = name; a.click();
+  return name;
+}
+function defaultFileName() {
+  if (lrcName) return lrcName;
+  const base = (songName || meta.ti || "lyrics").replace(/\.[^.]+$/, "");
+  return base + ".lrc";
+}
+function openFinalize() {
+  const w = document.createElement("div");
+  w.innerHTML = '<div class="grid2">' +
+    '<div class="field"><label>Song name</label><input type="text" id="f-ti"></div>' +
+    '<div class="field"><label>Artist</label><input type="text" id="f-ar"></div>' +
+    '<div class="field"><label>Album</label><input type="text" id="f-al"></div>' +
+    '<div class="field"><label>Composer</label><input type="text" id="f-au"></div></div>' +
+    '<div class="field"><label>LRC creator</label><input type="text" id="f-by"></div>' +
+    '<div class="field"><label>File name</label><input type="text" id="f-name"></div>' +
+    '<div class="chips"><button id="f-song">Use song file name</button><button id="f-lrc">Use LRC file name</button></div>' +
+    '<label class="opt"><input type="checkbox" id="f-three"> Save with three-digit milliseconds</label>' +
+    '<label class="opt"><input type="checkbox" id="f-space"> Add a space between the timestamp and the lyric</label>' +
+    '<div class="field"><label>Preview</label><textarea id="prev" readonly></textarea></div>';
+  const g = s => w.querySelector(s);
+  ["ti", "ar", "al", "au", "by"].forEach(k => g("#f-" + k).value = meta[k] || "");
+  g("#f-name").value = defaultFileName();
+  g("#f-three").checked = optThree; g("#f-space").checked = optSpace;
+  g("#f-lrc").hidden = !lrcName; g("#f-song").hidden = !songName;
+  const readMeta = () => ["ti", "ar", "al", "au", "by"].forEach(k => meta[k] = g("#f-" + k).value);
+  const preview = () => { readMeta(); g("#prev").value = toLRC(items, meta, { three: g("#f-three").checked, space: g("#f-space").checked }); };
+  w.addEventListener("input", preview); w.addEventListener("change", preview);
+  g("#f-song").onclick = () => { g("#f-name").value = songName.replace(/\.[^.]+$/, "") + ".lrc"; };
+  g("#f-lrc").onclick = () => { g("#f-name").value = lrcName; };
+  preview();
+  modal({ title: "Finalize and save", body: w, wide: true, buttons: [
+    { label: "Cancel", cancel: true },
+    { label: "Copy LRC", onClick: () => { navigator.clipboard.writeText(g("#prev").value).then(() => toast("Copied the LRC contents")); return false; } },
+    { label: "Save…", primary: true, onClick: () => {
+      let name = g("#f-name").value.trim() || "lyrics.lrc";
+      name = name.replace(/[\\/:*?"<>|]/g, "_"); if (!/\.lrc$/i.test(name)) name += ".lrc";
+      optThree = g("#f-three").checked; optSpace = g("#f-space").checked;
+      store.set("lrc_three", optThree); store.set("lrc_space", optSpace);
+      readMeta();
+      const text = toLRC(items, meta, { three: optThree, space: optSpace });
+      saveFile(name, text).then(path => {
+        if (!path) return;                       // dialog cancelled
+        dirty = false; clearTimeout(saveTimer); store.del("lrc_session");
+        toast("Saved: " + path);
+      }).catch(err => toast("Save failed: " + err));
+    } }] });
+}
+$("#e-done").onclick = () => {
+  if (!items.some(i => i.ts != null)) { toast("Stamp at least one line first."); return; }
+  openFinalize();
+};
+
+/* =====================================================================
+   Navigation, open/restore, settings, shortcuts
+   ===================================================================== */
+function startEditor(newItems, newMeta, name) {
+  items = newItems; meta = newMeta; lrcName = name || ""; dirty = false; clipboard = null; lastSel = -1;
+  songName = ""; loaded = false; audio.pause(); audio.removeAttribute("src"); audio.load();
+  $("#song-title").textContent = "♪ Click here to select a song";
+  seek.max = 0; seek.value = 0; $("#t-cur").textContent = "00:00"; $("#t-end").textContent = "00:00";
+  setPlayIcon(); renderList(); show("editor");
+}
+$("#h-new").onclick = () => { $("#lyr-text").value = ""; show("create"); $("#lyr-text").focus(); };
+$("#c-back").onclick = () => show("home");
+$("#c-go").onclick = () => {
+  const t = $("#lyr-text").value.trim();
+  if (!t) { toast("You haven't typed or pasted any lyrics."); return; }
+  startEditor(createItems(t), { ti: "", ar: "", al: "", au: "", by: "" }, "");
+};
+$("#h-open").onclick = () => $("#pick-lrc").click();
+async function openLrcFile(f) {
+  const r = parseLRC(await f.text());
+  if (!r) { toast("Couldn't parse lyrics from that file. Is it a proper .lrc file?"); return; }
+  startEditor(r.items, r.meta, f.name);
+}
+$("#pick-lrc").onchange = e => { const f = e.target.files[0]; if (f) openLrcFile(f); e.target.value = ""; };
+$("#h-restore").onclick = () => {
+  const s = store.get("lrc_session", null); if (!s) return;
+  startEditor(s.items.map(i => ({ lyric: i.lyric, ts: i.ts, sel: false })), s.meta, s.lrcName);
+  dirty = true;
+  toast("Session restored. Select your song again to continue.");
+};
+$("#e-back").onclick = () => {
+  if (!dirty) { show("home"); return; }
+  confirmBox("Go back?", "Your work is auto-saved and can be restored from the home screen. Go back now?", "Go back", "Stay here", () => show("home"));
+};
+
+$("#h-settings").onclick = () => {
+  const w = document.createElement("div");
+  w.innerHTML = '<div class="field"><label>Theme</label><select id="st-th"><option value="light">Light</option><option value="dark">Dark</option><option value="darker">Darker (black)</option></select></div>' +
+    '<div class="field"><label>Timestamp step: how much the + and − buttons move a time (ms)</label><input type="number" id="st-step" min="10" max="5000" step="10"></div>' +
+    '<div class="field"><label>Reaction-time compensation: subtract this from stamped times (ms)</label><input type="number" id="st-react" min="0" max="1000" step="10"></div>';
+  w.querySelector("#st-th").value = theme; w.querySelector("#st-step").value = step; w.querySelector("#st-react").value = react;
+  modal({ title: "Settings", body: w, buttons: [
+    { label: "Cancel", cancel: true },
+    { label: "Save", primary: true, onClick: () => {
+      theme = w.querySelector("#st-th").value;
+      step = Math.max(10, Math.min(5000, parseInt(w.querySelector("#st-step").value, 10) || 100));
+      react = Math.max(0, Math.min(1000, parseInt(w.querySelector("#st-react").value, 10) || 0));
+      document.documentElement.dataset.theme = theme;
+      store.set("lrc_theme", theme); store.set("lrc_step", step); store.set("lrc_react", react);
+    } }] });
+};
+
+document.addEventListener("keydown", e => {
+  if (modalOpen()) return;
+  const tag = e.target.tagName, type = e.target.type;
+  const typing = tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && !["checkbox", "range", "button"].includes(type));
+  if (typing || view() !== "editor") return;
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "Enter") { e.preventDefault(); stampNext(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); seekBy(-5); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); seekBy(5); }
+  else if (ctrl && k === "s") { e.preventDefault(); $("#e-done").click(); }
+  else if (ctrl && k === "a") { e.preventDefault(); selectAll(); }
+  else if (e.key === "Escape") clearSel();
+});
+document.addEventListener("keyup", e => {      // stop Space from also "clicking" a focused button
+  if (e.code === "Space" && view() === "editor" && !modalOpen() && !["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) e.preventDefault();
+});
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail > 0 && !b.closest(".overlay")) b.blur(); });
+
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return;
+  if (/\.(lrc|txt)$/i.test(f.name) && view() === "home") openLrcFile(f);
+  else if (f.type.startsWith("audio") || /\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(f.name)) {
+    if (view() === "editor") loadSong(f); else toast("Open or create lyrics first, then drop the song.");
+  }
+});
+
+refreshHome();
+window.__lrc = { parseLRC, toLRC, createItems, fmt, flush: flushSession, get dirty() { return dirty; }, get items() { return items; } };
+})();
+</script>
+</body>
+</html>
